@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Waveshare Relay Controller</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            min-height: 100vh;
+            background: linear-gradient(135deg, #0f0c29, #1a1a3e, #24243e);
+            color: #e0e0e0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 24px 16px;
+        }
+
+        h1 {
+            font-size: 1.6rem;
+            font-weight: 700;
+            background: linear-gradient(135deg, #00d2ff, #7b61ff);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            margin-bottom: 6px;
+        }
+
+        .subtitle {
+            font-size: 0.8rem;
+            color: #888;
+            margin-bottom: 24px;
+        }
+
+        /* Connection Banner */
+        .conn-banner {
+            width: 100%;
+            max-width: 720px;
+            background: rgba(255,255,255,0.04);
+            border: 1px solid rgba(255,255,255,0.08);
+            border-radius: 16px;
+            backdrop-filter: blur(12px);
+            padding: 20px 24px;
+            margin-bottom: 24px;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+
+        .conn-banner .dot {
+            width: 12px; height: 12px;
+            border-radius: 50%;
+            background: #ff4444;
+            box-shadow: 0 0 8px #ff4444;
+            transition: all 0.4s ease;
+            flex-shrink: 0;
+        }
+
+        .conn-banner .dot.on {
+            background: #00e676;
+            box-shadow: 0 0 12px #00e676;
+        }
+
+        .conn-banner .conn-text {
+            font-size: 0.85rem;
+            font-weight: 500;
+            flex: 1;
+            min-width: 120px;
+        }
+
+        .conn-banner .conn-info {
+            font-size: 0.75rem;
+            color: #888;
+        }
+
+        /* Relay Grid */
+        .relay-grid {
+            width: 100%;
+            max-width: 720px;
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+            gap: 16px;
+            margin-bottom: 24px;
+        }
+
+        .relay-card {
+            background: rgba(255,255,255,0.04);
+            border: 1px solid rgba(255,255,255,0.08);
+            border-radius: 16px;
+            backdrop-filter: blur(12px);
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 12px;
+            transition: all 0.3s ease;
+        }
+
+        .relay-card:hover {
+            border-color: rgba(123, 97, 255, 0.3);
+            transform: translateY(-2px);
+            box-shadow: 0 8px 24px rgba(0,0,0,0.3);
+        }
+
+        .relay-card .relay-name {
+            font-size: 0.85rem;
+            font-weight: 600;
+            color: #ccc;
+        }
+
+        /* Status indicator */
+        .relay-indicator {
+            width: 48px;
+            height: 48px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.7rem;
+            font-weight: 700;
+            letter-spacing: 0.5px;
+            transition: all 0.4s ease;
+            position: relative;
+        }
+
+        .relay-indicator.off {
+            background: rgba(255, 68, 68, 0.15);
+            color: #ff4444;
+            border: 2px solid rgba(255, 68, 68, 0.3);
+        }
+
+        .relay-indicator.on {
+            background: rgba(0, 230, 118, 0.15);
+            color: #00e676;
+            border: 2px solid rgba(0, 230, 118, 0.4);
+            box-shadow: 0 0 20px rgba(0, 230, 118, 0.15);
+        }
+
+        .relay-indicator.on::after {
+            content: '';
+            position: absolute;
+            inset: -4px;
+            border-radius: 50%;
+            border: 1px solid rgba(0, 230, 118, 0.15);
+            animation: pulse-ring 2s ease-out infinite;
+        }
+
+        @keyframes pulse-ring {
+            0% { transform: scale(1); opacity: 1; }
+            100% { transform: scale(1.4); opacity: 0; }
+        }
+
+        .relay-indicator.unknown {
+            background: rgba(255,255,255,0.05);
+            color: #666;
+            border: 2px solid rgba(255,255,255,0.1);
+        }
+
+        /* Toggle button */
+        .toggle-btn {
+            width: 100%;
+            padding: 8px 0;
+            border: none;
+            border-radius: 10px;
+            font-family: 'Inter', sans-serif;
+            font-size: 0.75rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            letter-spacing: 0.3px;
+        }
+
+        .toggle-btn:disabled {
+            background: rgba(255,255,255,0.05);
+            color: #555;
+            cursor: not-allowed;
+        }
+
+        .toggle-btn:not(:disabled) {
+            background: linear-gradient(135deg, rgba(123,97,255,0.3), rgba(0,210,255,0.3));
+            color: #e0e0e0;
+            border: 1px solid rgba(123,97,255,0.3);
+        }
+
+        .toggle-btn:not(:disabled):hover {
+            background: linear-gradient(135deg, rgba(123,97,255,0.5), rgba(0,210,255,0.5));
+            transform: scale(1.03);
+        }
+
+        .toggle-btn:not(:disabled):active {
+            transform: scale(0.97);
+        }
+
+        /* No connection message */
+        .no-conn-msg {
+            width: 100%;
+            max-width: 720px;
+            text-align: center;
+            padding: 40px 20px;
+            color: #666;
+            font-size: 0.9rem;
+        }
+
+        .no-conn-msg .icon {
+            font-size: 2.5rem;
+            margin-bottom: 12px;
+            opacity: 0.4;
+        }
+
+        /* Toast notification */
+        .toast {
+            position: fixed;
+            bottom: 24px;
+            left: 50%;
+            transform: translateX(-50%) translateY(80px);
+            background: rgba(255, 68, 68, 0.9);
+            color: white;
+            padding: 12px 24px;
+            border-radius: 12px;
+            font-size: 0.8rem;
+            font-weight: 500;
+            backdrop-filter: blur(8px);
+            transition: transform 0.3s ease;
+            z-index: 100;
+            max-width: 90%;
+            text-align: center;
+        }
+
+        .toast.show { transform: translateX(-50%) translateY(0); }
+    </style>
+</head>
+<body>
+    <h1>⚡ Relay Controller</h1>
+    <p class="subtitle">Waveshare Modbus POE ETH Relay — Live Monitor</p>
+
+    <div class="conn-banner" id="connBanner">
+        <div class="dot" id="connDot"></div>
+        <span class="conn-text" id="connText">Disconnected</span>
+        <span class="conn-info" id="connInfo"></span>
+    </div>
+
+    <div id="relayContainer"></div>
+
+    <div class="toast" id="toast"></div>
+
+    <script>
+        const relayContainer = document.getElementById('relayContainer');
+        const connDot = document.getElementById('connDot');
+        const connText = document.getElementById('connText');
+        const connInfo = document.getElementById('connInfo');
+        const toastEl = document.getElementById('toast');
+
+        let lastChannelCount = 0;
+        let toastTimeout = null;
+
+        function showToast(msg) {
+            toastEl.textContent = msg;
+            toastEl.classList.add('show');
+            clearTimeout(toastTimeout);
+            toastTimeout = setTimeout(() => toastEl.classList.remove('show'), 3000);
+        }
+
+        function buildGrid(numChannels) {
+            if (numChannels === lastChannelCount) return;
+            lastChannelCount = numChannels;
+
+            const grid = document.createElement('div');
+            grid.className = 'relay-grid';
+
+            for (let i = 0; i < numChannels; i++) {
+                grid.innerHTML += `
+                    <div class="relay-card" id="card-${i}">
+                        <span class="relay-name">Relay ${i + 1}</span>
+                        <div class="relay-indicator unknown" id="ind-${i}">—</div>
+                        <button class="toggle-btn" id="btn-${i}" disabled onclick="toggleRelay(${i})">TOGGLE</button>
+                    </div>`;
+            }
+            relayContainer.innerHTML = '';
+            relayContainer.appendChild(grid);
+        }
+
+        function showDisconnected() {
+            connDot.classList.remove('on');
+            connText.textContent = 'Disconnected';
+            connInfo.textContent = 'Waiting for connection from desktop app…';
+            relayContainer.innerHTML = `
+                <div class="no-conn-msg">
+                    <div class="icon">🔌</div>
+                    <p>Not connected to any relay module.<br>
+                    Connect via the desktop application to begin monitoring.</p>
+                </div>`;
+            lastChannelCount = 0;
+        }
+
+        function updateUI(status) {
+            if (!status.connected) {
+                showDisconnected();
+                return;
+            }
+
+            connDot.classList.add('on');
+            connText.textContent = 'Connected';
+            connInfo.textContent = `${status.ip}:${status.port}  •  Slave ${status.slave_id}  •  ${status.num_channels} CH`;
+
+            buildGrid(status.num_channels);
+
+            status.channels.forEach(ch => {
+                const ind = document.getElementById(`ind-${ch.id}`);
+                const btn = document.getElementById(`btn-${ch.id}`);
+                if (!ind || !btn) return;
+
+                ind.className = 'relay-indicator ' + (ch.state ? 'on' : 'off');
+                ind.textContent = ch.state ? 'ON' : 'OFF';
+                btn.disabled = false;
+            });
+        }
+
+        async function toggleRelay(channel) {
+            const btn = document.getElementById(`btn-${channel}`);
+            btn.disabled = true;
+            btn.textContent = '...';
+            try {
+                const res = await fetch(`/api/relay/${channel}/toggle`, { method: 'POST' });
+                const data = await res.json();
+                if (!data.ok) showToast(data.error || 'Toggle failed');
+            } catch (e) {
+                showToast('Network error');
+            }
+            btn.textContent = 'TOGGLE';
+            // Button re-enabled on next SSE update
+        }
+
+        // Server-Sent Events for real-time updates
+        function connectSSE() {
+            const es = new EventSource('/api/events');
+            es.onmessage = (e) => {
+                try {
+                    updateUI(JSON.parse(e.data));
+                } catch (err) { /* ignore parse errors */ }
+            };
+            es.onerror = () => {
+                es.close();
+                showDisconnected();
+                // Reconnect after a delay
+                setTimeout(connectSSE, 3000);
+            };
+        }
+
+        // Initial load
+        showDisconnected();
+        connectSSE();
+    </script>
+</body>
+</html>

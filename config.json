@@ -1,0 +1,7 @@
+{
+    "web_port": 6000,
+    "relay_ip": "192.111.111.200",
+    "relay_port": 4196,
+    "slave_id": 1,
+    "num_channels": 8
+}
