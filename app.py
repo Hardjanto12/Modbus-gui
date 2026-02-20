@@ -11,6 +11,9 @@ import threading
 import tkinter as tk
 from tkinter import messagebox
 
+import pystray
+from PIL import Image, ImageDraw
+
 from relay_controller import RelayController
 from web_server import run_web_server
 
@@ -38,14 +41,12 @@ def load_config():
         try:
             with open(path, "r") as f:
                 cfg = json.load(f)
-            # Merge with defaults so new keys are always present
             merged = {**DEFAULT_CONFIG, **cfg}
             return merged
         except Exception as e:
             print(f"Warning: Failed to read config.json: {e}. Using defaults.")
             return dict(DEFAULT_CONFIG)
     else:
-        # Create default config file
         try:
             with open(path, "w") as f:
                 json.dump(DEFAULT_CONFIG, f, indent=4)
@@ -67,11 +68,22 @@ def get_local_ip():
         return "127.0.0.1"
 
 
+def create_tray_icon():
+    """Generate a small relay-themed icon for the system tray."""
+    img = Image.new("RGBA", (64, 64), (30, 30, 46, 255))
+    draw = ImageDraw.Draw(img)
+    # Draw a simple power symbol circle
+    draw.ellipse([12, 12, 52, 52], outline=(137, 180, 250, 255), width=3)
+    draw.line([32, 8, 32, 32], fill=(166, 227, 161, 255), width=3)
+    return img
+
+
 class App:
     def __init__(self, master, controller, config):
         self.master = master
         self.controller = controller
         self.config = config
+        self.tray_icon = None
 
         master.title("Waveshare Relay Controller")
         master.geometry("420x520")
@@ -80,6 +92,9 @@ class App:
 
         self._build_ui()
         self._poll_gui()
+
+        # Auto-connect after the window is drawn
+        self.master.after(500, self._auto_connect)
 
     # ─── UI Construction ───────────────────────────────────────
 
@@ -200,6 +215,24 @@ class App:
 
     # ─── Actions ───────────────────────────────────────────────
 
+    def _auto_connect(self):
+        """Auto-connect on startup using config values."""
+        ip = self.config["relay_ip"]
+        port = self.config["relay_port"]
+        slave_id = self.config["slave_id"]
+        num_ch = self.config["num_channels"]
+
+        self._build_relay_rows(num_ch)
+        success, error = self.controller.connect(ip, port, slave_id, num_ch)
+
+        if success:
+            self.btn_connect.config(text="Disconnect", bg="#f38ba8")
+            for btn in self.relay_buttons:
+                btn.config(state="normal", bg="#45475a", fg="#cdd6f4")
+        else:
+            # Silently fail auto-connect — user can manually connect via button
+            print(f"Auto-connect failed: {error}")
+
     def _toggle_connection(self):
         if not self.controller.connected:
             ip = self.ip_entry.get().strip()
@@ -231,6 +264,53 @@ class App:
         success, error = self.controller.toggle_relay(channel)
         if not success:
             messagebox.showerror("Relay Error", error)
+
+    # ─── Minimize to Tray ──────────────────────────────────────
+
+    def minimize_to_tray(self):
+        """Hide the window and show a system tray icon."""
+        self.master.withdraw()
+
+        menu = pystray.Menu(
+            pystray.MenuItem("Show", self._restore_from_tray, default=True),
+            pystray.Menu.SEPARATOR,
+            pystray.MenuItem("Quit", self._quit_from_tray)
+        )
+
+        self.tray_icon = pystray.Icon(
+            "RelayController",
+            create_tray_icon(),
+            "Waveshare Relay Controller",
+            menu
+        )
+
+        # Run tray icon in a background thread
+        threading.Thread(target=self.tray_icon.run, daemon=True).start()
+
+    def _restore_from_tray(self, icon=None, item=None):
+        """Restore the window from the system tray."""
+        if self.tray_icon:
+            self.tray_icon.stop()
+            self.tray_icon = None
+        self.master.after(0, self._show_window)
+
+    def _show_window(self):
+        """Bring the window back to the foreground."""
+        self.master.deiconify()
+        self.master.lift()
+        self.master.focus_force()
+
+    def _quit_from_tray(self, icon=None, item=None):
+        """Quit the app from the tray menu."""
+        if self.tray_icon:
+            self.tray_icon.stop()
+            self.tray_icon = None
+        self.master.after(0, self._do_quit)
+
+    def _do_quit(self):
+        """Clean shutdown."""
+        self.controller.disconnect()
+        self.master.destroy()
 
     # ─── Polling ───────────────────────────────────────────────
 
@@ -265,10 +345,19 @@ def main():
     app = App(root, controller, config)
 
     def on_close():
+        """Minimize to tray instead of closing."""
+        app.minimize_to_tray()
+
+    def on_quit():
+        """Actual quit — only from tray menu or Ctrl+Q."""
         controller.disconnect()
         root.destroy()
 
     root.protocol("WM_DELETE_WINDOW", on_close)
+
+    # Ctrl+Q to actually quit
+    root.bind("<Control-q>", lambda e: on_quit())
+
     root.mainloop()
 
 

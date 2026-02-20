@@ -26,6 +26,11 @@ class RelayController:
         self.connected = False
         self.channel_states = []  # list of bools, True = ON
 
+        # Per-channel cooldown timestamps — prevents poll from overwriting
+        # the cached state right after a toggle/set command
+        self._cooldowns = []  # list of floats (time.time)
+        self._cooldown_duration = 2.0  # seconds
+
         # Callbacks for UI updates
         self._on_status_change = None
 
@@ -44,6 +49,7 @@ class RelayController:
             self.slave_id = slave_id
             self.num_channels = num_channels
             self.channel_states = [False] * num_channels
+            self._cooldowns = [0.0] * num_channels
 
             self._client = ModbusTcpClient(ip, port=port, framer=FramerType.RTU, timeout=5)
 
@@ -92,6 +98,7 @@ class RelayController:
                 self._client = None
             self.connected = False
             self.channel_states = []
+            self._cooldowns = []
 
     def toggle_relay(self, channel):
         """Toggle a relay channel. Returns (success: bool, error: str)."""
@@ -101,13 +108,21 @@ class RelayController:
             if channel < 0 or channel >= self.num_channels:
                 return False, f"Invalid channel: {channel}"
 
+            # Use cached state — do NOT re-read from hardware.
+            # Re-reading causes a race with the poll loop.
+            current = self.channel_states[channel]
+            new_state = not current
+
             try:
-                result = self._client.read_coils(channel, count=1, device_id=self.slave_id)
-                if result.isError():
-                    return False, f"Failed to read relay {channel + 1}"
-                current = result.bits[0]
-                self._client.write_coil(channel, not current, device_id=self.slave_id)
-                self.channel_states[channel] = not current
+                self._client.write_coil(channel, new_state, device_id=self.slave_id)
+                self.channel_states[channel] = new_state
+                
+                # Apply cooldown to all channels temporarily to prevent 
+                # other UI elements from flickering due to intermittent read errors during writes.
+                now = time.time()
+                for i in range(self.num_channels):
+                    self._cooldowns[i] = now
+                    
                 return True, ""
             except Exception as e:
                 return False, str(e)
@@ -123,6 +138,12 @@ class RelayController:
             try:
                 self._client.write_coil(channel, state, device_id=self.slave_id)
                 self.channel_states[channel] = state
+                
+                # Apply global cooldown to prevent flickering UI
+                now = time.time()
+                for i in range(self.num_channels):
+                    self._cooldowns[i] = now
+                    
                 return True, ""
             except Exception as e:
                 return False, str(e)
@@ -154,8 +175,12 @@ class RelayController:
                     try:
                         result = self._client.read_coils(0, count=self.num_channels, device_id=self.slave_id)
                         if not result.isError():
+                            now = time.time()
                             for i in range(self.num_channels):
-                                self.channel_states[i] = result.bits[i]
+                                # Only update from hardware if this channel
+                                # is NOT in cooldown after a recent toggle/set
+                                if now - self._cooldowns[i] >= self._cooldown_duration:
+                                    self.channel_states[i] = result.bits[i]
                     except Exception:
                         pass  # Silently handle intermittent poll failures
 
@@ -166,4 +191,4 @@ class RelayController:
                 except Exception:
                     pass
 
-            time.sleep(0.5)
+            time.sleep(1)

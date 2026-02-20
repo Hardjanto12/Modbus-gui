@@ -1,3 +1,5 @@
 pymodbus
 flask
+pystray
+Pillow
 pyinstaller
