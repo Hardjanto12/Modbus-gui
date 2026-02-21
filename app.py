@@ -24,7 +24,17 @@ DEFAULT_CONFIG = {
     "relay_ip": "192.111.111.200",
     "relay_port": 4196,
     "slave_id": 1,
-    "num_channels": 8
+    "num_channels": 8,
+    "relay_names": {
+        "1": "Custom Button 1",
+        "2": "Custom Button 2",
+        "3": "Custom Button 3",
+        "4": "Custom Button 4",
+        "5": "Custom Button 5",
+        "6": "Custom Button 6",
+        "7": "Custom Button 7",
+        "8": "Custom Button 8"
+    }
 }
 
 
@@ -92,6 +102,10 @@ class App:
         master.configure(bg="#1e1e2e")
 
         self._build_ui()
+        
+        # Pass custom names to controller
+        self.controller.relay_names = self.config.get("relay_names", {})
+        
         self._poll_gui()
 
         # Auto-connect after the window is drawn
@@ -196,8 +210,9 @@ class App:
             row = tk.Frame(self.relay_inner, bg=bg)
             row.pack(fill="x", pady=2)
 
-            lbl = tk.Label(row, text=f"Relay {i+1}", fg=fg, bg=bg,
-                           font=("Segoe UI", 9), width=10, anchor="w")
+            name_text = self.config.get("relay_names", {}).get(str(i+1), f"Relay {i+1}")
+            lbl = tk.Label(row, text=name_text, fg=fg, bg=bg,
+                           font=("Segoe UI", 9), width=16, anchor="w")
             lbl.pack(side="left")
             self.relay_labels.append(lbl)
 

@@ -1,12 +1,17 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Waveshare Relay Controller</title>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
     <style>
-        * { margin: 0; padding: 0; box-sizing: border-box; }
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
 
         body {
             font-family: 'Inter', sans-serif;
@@ -38,8 +43,8 @@
         .conn-banner {
             width: 100%;
             max-width: 720px;
-            background: rgba(255,255,255,0.04);
-            border: 1px solid rgba(255,255,255,0.08);
+            background: rgba(255, 255, 255, 0.04);
+            border: 1px solid rgba(255, 255, 255, 0.08);
             border-radius: 16px;
             backdrop-filter: blur(12px);
             padding: 20px 24px;
@@ -51,7 +56,8 @@
         }
 
         .conn-banner .dot {
-            width: 12px; height: 12px;
+            width: 12px;
+            height: 12px;
             border-radius: 50%;
             background: #ff4444;
             box-shadow: 0 0 8px #ff4444;
@@ -87,8 +93,8 @@
         }
 
         .relay-card {
-            background: rgba(255,255,255,0.04);
-            border: 1px solid rgba(255,255,255,0.08);
+            background: rgba(255, 255, 255, 0.04);
+            border: 1px solid rgba(255, 255, 255, 0.08);
             border-radius: 16px;
             backdrop-filter: blur(12px);
             padding: 20px;
@@ -102,7 +108,7 @@
         .relay-card:hover {
             border-color: rgba(123, 97, 255, 0.3);
             transform: translateY(-2px);
-            box-shadow: 0 8px 24px rgba(0,0,0,0.3);
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3);
         }
 
         .relay-card .relay-name {
@@ -149,14 +155,21 @@
         }
 
         @keyframes pulse-ring {
-            0% { transform: scale(1); opacity: 1; }
-            100% { transform: scale(1.4); opacity: 0; }
+            0% {
+                transform: scale(1);
+                opacity: 1;
+            }
+
+            100% {
+                transform: scale(1.4);
+                opacity: 0;
+            }
         }
 
         .relay-indicator.unknown {
-            background: rgba(255,255,255,0.05);
+            background: rgba(255, 255, 255, 0.05);
             color: #666;
-            border: 2px solid rgba(255,255,255,0.1);
+            border: 2px solid rgba(255, 255, 255, 0.1);
         }
 
         /* Toggle button */
@@ -174,19 +187,19 @@
         }
 
         .toggle-btn:disabled {
-            background: rgba(255,255,255,0.05);
+            background: rgba(255, 255, 255, 0.05);
             color: #555;
             cursor: not-allowed;
         }
 
         .toggle-btn:not(:disabled) {
-            background: linear-gradient(135deg, rgba(123,97,255,0.3), rgba(0,210,255,0.3));
+            background: linear-gradient(135deg, rgba(123, 97, 255, 0.3), rgba(0, 210, 255, 0.3));
             color: #e0e0e0;
-            border: 1px solid rgba(123,97,255,0.3);
+            border: 1px solid rgba(123, 97, 255, 0.3);
         }
 
         .toggle-btn:not(:disabled):hover {
-            background: linear-gradient(135deg, rgba(123,97,255,0.5), rgba(0,210,255,0.5));
+            background: linear-gradient(135deg, rgba(123, 97, 255, 0.5), rgba(0, 210, 255, 0.5));
             transform: scale(1.03);
         }
 
@@ -229,9 +242,12 @@
             text-align: center;
         }
 
-        .toast.show { transform: translateX(-50%) translateY(0); }
+        .toast.show {
+            transform: translateX(-50%) translateY(0);
+        }
     </style>
 </head>
+
 <body>
     <h1>⚡ Relay Controller</h1>
     <p class="subtitle">Waveshare Modbus POE ETH Relay — Live Monitor</p>
@@ -273,7 +289,7 @@
             for (let i = 0; i < numChannels; i++) {
                 grid.innerHTML += `
                     <div class="relay-card" id="card-${i}">
-                        <span class="relay-name">Relay ${i + 1}</span>
+                        <span class="relay-name" id="name-${i}">Relay ${i + 1}</span>
                         <div class="relay-indicator unknown" id="ind-${i}">—</div>
                         <button class="toggle-btn" id="btn-${i}" disabled onclick="toggleRelay(${i})">TOGGLE</button>
                     </div>`;
@@ -310,7 +326,10 @@
             status.channels.forEach(ch => {
                 const ind = document.getElementById(`ind-${ch.id}`);
                 const btn = document.getElementById(`btn-${ch.id}`);
+                const nameEl = document.getElementById(`name-${ch.id}`);
                 if (!ind || !btn) return;
+
+                if (nameEl) nameEl.textContent = ch.name;
 
                 ind.className = 'relay-indicator ' + (ch.state ? 'on' : 'off');
                 ind.textContent = ch.state ? 'ON' : 'OFF';
@@ -354,4 +373,5 @@
         connectSSE();
     </script>
 </body>
+
 </html>

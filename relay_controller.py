@@ -25,6 +25,8 @@ class RelayController:
         # Cached state
         self.connected = False
         self.channel_states = []  # list of bools, True = ON
+        self.relay_names = {}  # dict of custom names
+
 
         # Per-channel cooldown timestamps — prevents poll from overwriting
         # the cached state right after a toggle/set command
@@ -152,9 +154,11 @@ class RelayController:
         """Return current status as a dict."""
         channels = []
         for i, state in enumerate(self.channel_states):
+            # i is 0-indexed, config keys are usually "1", "2", etc.
+            name = self.relay_names.get(str(i + 1), f"Relay {i + 1}")
             channels.append({
                 "id": i,
-                "name": f"Relay {i + 1}",
+                "name": name,
                 "state": state
             })
 
