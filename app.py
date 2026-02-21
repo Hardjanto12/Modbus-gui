@@ -10,6 +10,7 @@ import socket
 import threading
 import tkinter as tk
 from tkinter import messagebox
+import ctypes
 
 import pystray
 from PIL import Image, ImageDraw
@@ -327,6 +328,16 @@ class App:
 
 
 def main():
+    if sys.platform == "win32":
+        mutex_name = "WaveshareRelayController_SingleInstance_Mutex"
+        mutex = ctypes.windll.kernel32.CreateMutexW(None, False, mutex_name)
+        if ctypes.windll.kernel32.GetLastError() == 183:  # ERROR_ALREADY_EXISTS
+            dummy_root = tk.Tk()
+            dummy_root.withdraw()
+            messagebox.showinfo("Already Running", "The Waveshare Relay Controller is already running.")
+            sys.exit(0)
+        main.mutex = mutex  # Keep a reference to the mutex so it isn't garbage collected
+
     config = load_config()
     controller = RelayController()
 
